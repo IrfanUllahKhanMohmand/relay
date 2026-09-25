@@ -7,12 +7,13 @@ import { WebSocket } from "ws";
 import { createApp } from "./app.js";
 import { secretFrom } from "./auth/token.js";
 import { createRelayServer } from "./server.js";
+import { RoomStore } from "./store/room-store.js";
 import { UserStore } from "./store/user-store.js";
 
 const jwtSecret = secretFrom("test-secret");
 
-function app(store = new UserStore()) {
-  return createApp({ store, jwtSecret });
+function app(store = new UserStore(), roomStore = new RoomStore()) {
+  return createApp({ store, roomStore, jwtSecret });
 }
 
 describe("health", () => {
@@ -83,6 +84,50 @@ describe("auth", () => {
       password: "wrong-password",
     });
     assert.equal(login.status, 401);
+  });
+});
+
+describe("rooms", () => {
+  it("creates, lists, updates, and deletes a room", async () => {
+    const api = app();
+    const registered = await request(api).post("/auth/register").send({
+      displayName: "Maya",
+      password: "password12",
+    });
+    const token = registered.body.token as string;
+
+    const created = await request(api)
+      .post("/rooms")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "Friday night" });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.name, "Friday night");
+
+    const listed = await request(api).get("/rooms");
+    assert.equal(listed.status, 200);
+    assert.equal(listed.body.length, 1);
+
+    const updated = await request(api)
+      .patch(`/rooms/${created.body.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "Study group" });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.name, "Study group");
+
+    const deleted = await request(api)
+      .delete(`/rooms/${created.body.id}`)
+      .set("Authorization", `Bearer ${token}`);
+    assert.equal(deleted.status, 204);
+
+    const afterDelete = await request(api).get("/rooms");
+    assert.equal(afterDelete.body.length, 0);
+  });
+
+  it("rejects room create without a token", async () => {
+    const response = await request(app()).post("/rooms").send({
+      name: "Friday night",
+    });
+    assert.equal(response.status, 401);
   });
 });
 

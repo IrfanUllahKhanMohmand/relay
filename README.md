@@ -39,6 +39,11 @@ GET  /users/:id
 POST /users            { "displayName": "Maya" }
 POST /auth/register    { "displayName": "Maya", "password": "at-least-8" }
 POST /auth/login       { "displayName": "Maya", "password": "at-least-8" }
+POST /rooms            { "name": "Friday night" }
+GET  /rooms
+GET  /rooms/:id
+PATCH /rooms/:id       { "name": "Study group" }
+DELETE /rooms/:id
 WS   /ws?token=<jwt>   server replies { "type": "hello", ... }
 ```
 
